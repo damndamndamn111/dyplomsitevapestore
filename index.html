@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/src/photos/logo.jpg" type="image/x-icon">
+    <title>VapeStore - Premium Vape Shop</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: '#d946ef',
+                        brandDark: '#a21caf',
+                        dark: '#050505',
+                        card: '#121212'
+                    },
+                    boxShadow: {
+                        'neon': '0 0 20px rgba(217, 70, 239, 0.4)',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body { background-color: #050505; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #050505; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d946ef; }
+        
+        /* Hide scrollbar for categories */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Cart Scroll */
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #555; }
+
+        /* Animations */
+        .fade-in-up { animation: fadeInUp 0.8s ease-out; }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Slow Bounce for AI Button */
+        .animate-bounce-slow { animation: bounce 3s infinite; }
+    </style>
+</head>
+<body class="bg-dark text-white font-sans antialiased selection:bg-brand selection:text-white flex flex-col min-h-screen">
+
+    <div id="age-verify" class="fixed inset-0 bg-black bg-opacity-95 z-[100] flex items-center justify-center backdrop-blur-md">
+        <div class="bg-card p-8 rounded-2xl max-w-md text-center border border-gray-800 shadow-neon">
+            <h2 class="text-3xl font-bold mb-4 text-brand">18+ ONLY</h2>
+            <p class="mb-8 text-gray-300">Ta strona zawiera produkty przeznaczone wyłącznie dla osób pełnoletnich. Czy masz ukończone 18 lat?</p>
+            <div class="flex gap-4 justify-center">
+                <button onclick="confirmAge()" class="bg-brand hover:bg-brandDark text-white px-8 py-3 rounded-full font-bold transition shadow-lg">TAK</button>
+                <button onclick="window.location.href='https://google.pl'" class="border border-gray-600 hover:border-white text-white px-8 py-3 rounded-full font-bold transition">NIE</button>
+            </div>
+        </div>
+    </div>
+
+    <nav class="border-b border-white/5 bg-black/80 backdrop-blur-md fixed w-full top-0 z-50">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <a href="#" onclick="navigateTo('home'); return false;" class="text-2xl font-bold tracking-widest flex items-center gap-2 cursor-pointer">
+                <span class="text-brand">VAPE</span>STORE
+            </a>
+            
+            <div class="hidden md:flex gap-8 text-sm font-medium text-gray-400">
+                <button onclick="navigateTo('home')" class="hover:text-white transition">Katalog</button>
+                <button onclick="navigateTo('about')" class="hover:text-white transition">O Nas</button>
+                <button onclick="navigateTo('contact')" class="hover:text-white transition">Kontakt</button>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <button onclick="toggleCart()" class="relative p-2 hover:bg-white/10 rounded-full transition group">
+                    <svg class="w-6 h-6 text-gray-300 group-hover:text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    <span id="cart-badge" class="absolute -top-1 -right-1 bg-brand text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full shadow-neon opacity-0 transition-opacity">0</span>
+                </button>
+                
+                <div id="auth-container">
+                    <button onclick="openLogin()" class="bg-white/10 hover:bg-white/20 border border-white/5 px-6 py-2 rounded-full transition text-sm font-medium">Zaloguj</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <header class="relative pt-40 pb-32 px-4 text-center overflow-hidden">
+        <div class="absolute inset-0 z-0">
+            <img src="/src/photos/mainph.webp" class="w-full h-full object-cover opacity-20" onerror="this.src='https://via.placeholder.com/1920x600?text=VapeStore'">
+            <div class="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/80 to-transparent"></div>
+        </div>
+
+        <div class="relative z-10 fade-in-up max-w-4xl mx-auto">
+            <span class="text-brand font-bold tracking-[0.3em] uppercase text-xs mb-6 block animate-pulse">Premium Vape Shop</span>
+            <h1 class="text-5xl md:text-7xl font-bold mb-6 text-white leading-tight">
+                Vape <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand to-cyan-400">Culture</span>
+            </h1>
+            <p class="text-gray-400 text-lg md:text-xl max-w-2xl mx-auto mb-10 leading-relaxed font-light">
+                Najlepsze urządzenia, unikalne smaki i gęsta chmura. <br>Dołącz do świata vapingu na nowym poziomie.
+            </p>
+            <button onclick="document.getElementById('main-content').scrollIntoView({behavior: 'smooth'})" 
+                    class="bg-brand hover:bg-brandDark text-white px-10 py-4 rounded-full font-bold text-lg transition transform hover:scale-105 shadow-neon">
+                Zobacz Produkty
+            </button>
+        </div>
+    </header>
+
+    <main id="main-content" class="container mx-auto px-4 pb-20">
+        
+        <div class="bg-white/5 backdrop-blur-md p-4 rounded-2xl border border-white/10 mb-12 flex flex-col md:flex-row gap-4 items-center justify-between sticky top-24 z-30 shadow-2xl">
+            <div class="relative w-full md:w-1/3 group">
+                <input type="text" id="search-input" placeholder="Szukaj..." 
+                    class="w-full bg-black/40 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-white focus:border-brand outline-none transition group-hover:bg-black/60">
+                <svg class="w-5 h-5 text-gray-500 absolute left-3 top-3.5 group-hover:text-brand transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+            <div class="flex overflow-x-auto pb-2 md:pb-0 gap-2 w-full md:w-auto no-scrollbar">
+                <button onclick="filterByCategory('all')" class="filter-btn active bg-brand text-white px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition shadow-neon">Wszystkie</button>
+                <button onclick="filterByCategory('pod system')" class="filter-btn bg-transparent border border-white/10 hover:border-brand text-gray-400 hover:text-white px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition">Pody</button>
+                <button onclick="filterByCategory('liquid')" class="filter-btn bg-transparent border border-white/10 hover:border-brand text-gray-400 hover:text-white px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition">Liquidy</button>
+                <button onclick="filterByCategory('jednorazowe')" class="filter-btn bg-transparent border border-white/10 hover:border-brand text-gray-400 hover:text-white px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition">Jednorazówki</button>
+                <button onclick="filterByCategory('akcesoria')" class="filter-btn bg-transparent border border-white/10 hover:border-brand text-gray-400 hover:text-white px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition">Akcesoria</button>
+            </div>
+            <div class="w-full md:w-auto">
+                <select id="sort-select" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-brand outline-none cursor-pointer hover:bg-black/60 transition appearance-none">
+                    <option value="default">Domyślnie</option>
+                    <option value="price-asc">Cena: rosnąco</option>
+                    <option value="price-desc">Cena: malejąco</option>
+                    <option value="rating">Ocena: najwyższa</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            </div>
+    </main>
+
+    <div id="extra-pages" class="container mx-auto px-4 py-12 hidden min-h-screen pt-32">
+        
+        <section id="page-about" class="page-section hidden fade-in-up">
+            <h2 class="text-4xl font-bold mb-8 text-white border-l-4 border-brand pl-6">O Nas</h2>
+            <div class="bg-white/5 border border-white/10 p-8 rounded-2xl backdrop-blur-md">
+                <p class="text-xl text-brand mb-4 font-bold">VapeStore - Twój Sklep.</p>
+                <div class="space-y-4 text-gray-300 leading-relaxed">
+                    <p>VapeStore to nowoczesna platforma e-commerce, której celem jest dostarczanie innowacyjnych rozwiązań dla użytkowników w Polsce. Naszą misją jest promowanie bezpieczniejszych alternatyw dla tradycyjnych wyrobów tytoniowych poprzez ofertę produktów wysokiej jakości.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
+                    <div class="p-6 bg-black/40 rounded-xl text-center border border-white/5">
+                        <div class="text-3xl mb-2">⚡</div>
+                        <h4 class="font-bold text-white">Szybka Rezerwacja</h4>
+                    </div>
+                    <div class="p-6 bg-black/40 rounded-xl text-center border border-white/5">
+                        <div class="text-3xl mb-2">💎</div>
+                        <h4 class="font-bold text-white">Premium Jakość</h4>
+                    </div>
+                    <div class="p-6 bg-black/40 rounded-xl text-center border border-white/5">
+                        <div class="text-3xl mb-2">🛡️</div>
+                        <h4 class="font-bold text-white">Gwarancja</h4>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-contact" class="page-section hidden fade-in-up">
+            <h2 class="text-4xl font-bold mb-8 text-white border-l-4 border-brand pl-6">Kontakt</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="bg-white/5 border border-white/10 p-8 rounded-2xl">
+                    <h3 class="text-xl font-bold mb-6 text-white">Napisz do nas</h3>
+                    <form onsubmit="event.preventDefault(); alert('Wiadomość wysłana!');" class="space-y-4">
+                        <input type="text" placeholder="Imię" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-brand outline-none">
+                        <input type="email" placeholder="Email" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-brand outline-none">
+                        <textarea placeholder="Wiadomość" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-brand outline-none h-32 resize-none"></textarea>
+                        <button class="w-full bg-brand hover:bg-brandDark text-white py-3 rounded-xl font-bold transition">Wyślij</button>
+                    </form>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-8 rounded-2xl flex flex-col justify-center">
+                    <ul class="space-y-6">
+                        <li class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full bg-brand/20 flex items-center justify-center text-brand">📍</div>
+                            <div><p class="text-gray-400 text-sm">Adres (Odbiór Osobisty)</p><p class="text-white font-medium">ul. Marszałkowska 1, Warszawa</p></div>
+                        </li>
+                        <li class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full bg-brand/20 flex items-center justify-center text-brand">✉️</div>
+                            <div><p class="text-gray-400 text-sm">Email</p><p class="text-white font-medium">kontakt@vapestore.pl</p></div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-delivery" class="page-section hidden fade-in-up">
+            <h2 class="text-4xl font-bold mb-8 text-white border-l-4 border-brand pl-6">Odbiór i Płatność</h2>
+            <div class="bg-white/5 border border-white/10 rounded-2xl overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-white/5 text-gray-400"><tr><th class="p-6">Metoda</th><th class="p-6">Czas</th><th class="p-6 text-right">Koszt</th></tr></thead>
+                    <tbody class="text-gray-300 divide-y divide-white/5">
+                        <tr class="hover:bg-white/5 transition"><td class="p-6 font-bold text-white">Odbiór osobisty (Warszawa)</td><td class="p-6">Natychmiast</td><td class="p-6 text-right text-green-400">0.00 zł</td></tr>
+                        <tr class="hover:bg-white/5 transition"><td class="p-6 font-bold text-white">Rezerwacja telefoniczna</td><td class="p-6">Do 24h</td><td class="p-6 text-right text-green-400">0.00 zł</td></tr>
+                    </tbody>
+                </table>
+                <div class="p-6 text-gray-400 text-sm border-t border-white/10">
+                    * Płatność tylko gotówką lub kartą przy odbiorze. Wymagana weryfikacja wieku (dowód osobisty).
+                </div>
+            </div>
+        </section>
+
+        <section id="page-profile" class="page-section hidden fade-in-up">
+            <h2 class="text-4xl font-bold mb-8 text-white border-l-4 border-brand pl-6">Mój Profil</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="bg-white/5 border border-white/10 p-6 rounded-2xl h-fit text-center">
+                    <div class="w-20 h-20 bg-brand/20 rounded-full flex items-center justify-center text-3xl mx-auto mb-3">👤</div>
+                    <p id="profile-email" class="text-white font-bold text-sm break-all mb-6">user@example.com</p>
+                    <button onclick="handleLogout()" class="w-full border border-red-500/50 text-red-400 hover:bg-red-500/10 py-2 rounded-lg transition text-sm">Wyloguj się</button>
+                </div>
+                <div class="md:col-span-2 space-y-8">
+                    <div class="bg-white/5 border border-white/10 p-8 rounded-2xl">
+                        <h3 class="text-xl font-bold mb-4 text-white">Historia Rezerwacji</h3>
+                        <div id="order-history-list" class="space-y-4"><p class="text-gray-500 text-sm">Brak rezerwacji.</p></div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-8 rounded-2xl">
+                        <h3 class="text-xl font-bold mb-4 text-white">Zmień hasło</h3>
+                        <div class="flex gap-4">
+                            <input type="password" id="new-password" placeholder="Nowe hasło" class="flex-1 bg-black/50 border border-white/10 rounded-xl px-4 py-2 text-white focus:border-brand outline-none">
+                            <button onclick="changePassword()" class="bg-white/10 hover:bg-white/20 text-white px-6 py-2 rounded-xl transition">Zapisz</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-terms" class="page-section hidden fade-in-up">
+            <h2 class="text-4xl font-bold mb-8 text-white border-l-4 border-brand pl-6">Regulamin</h2>
+            <div class="bg-white/5 border border-white/10 p-8 rounded-2xl text-gray-400 space-y-4">
+                <p>1. Sklep stacjonarny przeznaczony jest wyłącznie dla osób pełnoletnich (18+).</p>
+                <p>2. Strona internetowa pełni funkcję katalogu produktów i umożliwia rezerwację towaru.</p>
+                <p>3. Odbiór zamówień następuje wyłącznie osobiście po weryfikacji wieku.</p>
+                <p>4. Nie prowadzimy sprzedaży wysyłkowej wyrobów tytoniowych.</p>
+            </div>
+        </section>
+    </div>
+
+    <footer class="bg-black border-t border-white/10 pt-16 pb-8 mt-auto relative overflow-hidden">
+        <div class="absolute bottom-0 left-1/4 w-96 h-96 bg-brand/10 rounded-full blur-[100px] pointer-events-none"></div>
+        <div class="container mx-auto px-4 relative z-10">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
+                <div class="space-y-4">
+                    <a href="#" class="text-2xl font-bold tracking-widest flex items-center gap-2"><span class="text-brand">VAPE</span>STORE</a>
+                    <p class="text-gray-500 text-sm">Twój zaufany dostawca premium.</p>
+                </div>
+                <div>
+                    <h4 class="text-white font-bold mb-6">Sklep</h4>
+                    <ul class="space-y-3 text-gray-500 text-sm">
+                        <li><button onclick="navigateTo('home')" class="hover:text-brand transition text-left">Strona Główna</button></li>
+                        <li><button onclick="navigateTo('delivery')" class="hover:text-brand transition text-left">Odbiór</button></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-white font-bold mb-6">Informacje</h4>
+                    <ul class="space-y-3 text-gray-500 text-sm">
+                        <li><button onclick="navigateTo('about')" class="hover:text-brand transition text-left">O nas</button></li>
+                        <li><button onclick="navigateTo('terms')" class="hover:text-brand transition text-left">Regulamin</button></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-white font-bold mb-6">Newsletter</h4>
+                    <div class="flex flex-col gap-2">
+                        <input type="email" id="newsletter-email" placeholder="Twój email" class="bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:border-brand outline-none text-sm">
+                        <button onclick="subscribeNewsletter()" class="bg-white/10 hover:bg-brand text-white font-bold py-2 rounded-lg transition text-sm">Zapisz się</button>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+                <p class="text-gray-600 text-sm">© 2025 VapeStore.</p>
+                <p class="text-gray-700 text-xs">18+ Wyroby tytoniowe szkodzą zdrowiu.</p>
+            </div>
+        </div>
+    </footer>
+
+    <div id="cart-sidebar" class="fixed inset-y-0 right-0 w-full md:w-96 bg-card border-l border-white/10 shadow-2xl transform translate-x-full transition-transform duration-300 z-[80] flex flex-col">
+        <div class="p-6 border-b border-white/10 flex justify-between items-center bg-black/20">
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">Twoja Rezerwacja <span id="cart-count-header" class="text-brand text-sm">(0)</span></h2>
+            <button onclick="toggleCart()" class="text-gray-400 hover:text-white transition">✕</button>
+        </div>
+        <div id="cart-items-container" class="flex-1 overflow-y-auto p-4 space-y-4 custom-scroll">
+            </div>
+        <div class="p-6 border-t border-white/10 bg-black/40">
+            <div class="flex justify-between items-center mb-4"><span class="text-gray-400">Suma:</span><span id="cart-total" class="text-2xl font-bold text-brand">0.00 zł</span></div>
+            <button onclick="checkout()" class="w-full bg-gradient-to-r from-brand to-purple-600 text-white font-bold py-3 rounded-xl hover:shadow-neon transition transform hover:scale-[1.02]">Zarezerwuj do odbioru</button>
+        </div>
+    </div>
+
+    <div id="login-modal" class="hidden fixed inset-0 bg-black/90 z-[90] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-card p-8 rounded-2xl max-w-sm w-full border border-white/10 shadow-2xl relative">
+            <button onclick="closeLogin()" class="absolute top-4 right-4 text-gray-500 hover:text-white transition">✕</button>
+            <h2 class="text-2xl font-bold mb-1 text-center text-white">Witaj</h2>
+            <div class="space-y-4 mt-6">
+                <input type="email" id="email" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-brand outline-none transition" placeholder="Email">
+                <input type="password" id="password" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-brand outline-none transition" placeholder="Hasło">
+                <p id="login-error" class="text-red-500 text-sm text-center hidden"></p>
+                <p id="login-success" class="text-green-500 text-sm text-center hidden"></p>
+                <button onclick="handleLogin()" class="w-full bg-brand hover:bg-brandDark text-white font-bold py-3 rounded-xl transition shadow-neon">Zaloguj się</button>
+                <button onclick="handleRegister()" class="w-full bg-transparent border border-white/10 hover:border-white text-gray-400 hover:text-white py-3 rounded-xl transition text-sm">Rejestracja</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="product-modal" class="hidden fixed inset-0 bg-black/95 z-[95] flex items-center justify-center backdrop-blur-md overflow-y-auto p-4">
+        <div class="bg-card w-full max-w-5xl rounded-3xl border border-white/10 shadow-2xl relative flex flex-col md:flex-row overflow-hidden my-auto">
+            <button onclick="closeProductModal()" class="absolute top-4 right-4 z-10 bg-black/50 hover:bg-red-500 text-white w-10 h-10 rounded-full flex items-center justify-center transition backdrop-blur">✕</button>
+            
+            <div class="w-full md:w-1/2 p-10 bg-gradient-to-br from-gray-900 to-black flex flex-col items-center justify-center text-center relative overflow-hidden">
+                <div class="absolute w-64 h-64 bg-brand/20 rounded-full blur-3xl -z-0"></div>
+                <img id="modal-img" src="" class="relative z-10 w-64 h-64 object-cover rounded-xl mb-8 shadow-2xl shadow-brand/20">
+                <h2 id="modal-title" class="relative z-10 text-3xl font-bold mb-2 text-white"></h2>
+                <div id="modal-rating-display" class="relative z-10 mb-6 flex items-center justify-center min-h-[30px]"></div>
+                <p id="modal-price" class="relative z-10 text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-brand to-cyan-400 mb-8"></p>
+                <button class="relative z-10 bg-white text-black font-bold py-4 px-12 rounded-full hover:bg-brand hover:text-white transition w-full shadow-lg">Dodaj do rezerwacji</button>
+            </div>
+    
+            <div class="w-full md:w-1/2 p-8 bg-card flex flex-col h-[700px]">
+                
+                <div class="mb-6 border-b border-white/10 pb-6">
+                    <h3 class="text-xl font-bold mb-3 text-gray-200">Opis produktu</h3>
+                    <p id="modal-description" class="text-gray-400 text-sm leading-relaxed h-32 overflow-y-auto custom-scroll pr-2">
+                        </p>
+                </div>
+                <h3 class="text-xl font-bold mb-4 border-b border-white/10 pb-4 text-gray-200">Opinie klientów</h3>
+                <div id="reviews-list" class="flex-1 overflow-y-auto space-y-4 mb-4 pr-2 custom-scroll"></div>
+                <div id="review-form-container" class="hidden border-t border-white/10 pt-6">
+                    <div class="flex justify-between items-center mb-3">
+                        <p class="text-sm text-gray-400">Twoja ocena:</p>
+                        <select id="new-rating" class="bg-black border border-white/10 rounded-lg px-3 py-1 text-white text-sm outline-none focus:border-brand">
+                            <option value="5">⭐⭐⭐⭐⭐ (5)</option>
+                            <option value="4">⭐⭐⭐⭐ (4)</option>
+                            <option value="3">⭐⭐⭐ (3)</option>
+                            <option value="2">⭐⭐ (2)</option>
+                            <option value="1">⭐ (1)</option>
+                        </select>
+                    </div>
+                    <textarea id="new-review-text" class="w-full bg-black/50 border border-white/10 rounded-xl p-4 text-sm text-white focus:border-brand outline-none h-24 resize-none mb-3" placeholder="Napisz co myślisz..."></textarea>
+                    <button onclick="submitReview()" class="w-full bg-brand hover:bg-brandDark text-white py-3 rounded-xl text-sm font-bold transition shadow-neon">Opublikuj opinię</button>
+                </div>
+                <div id="login-to-review" class="border-t border-white/10 pt-6 text-center">
+                    <p class="text-gray-400 text-sm mb-3">Zaloguj się, aby dodać opinię.</p>
+                    <button onclick="openLogin()" class="text-brand hover:text-white font-bold text-sm transition uppercase tracking-wider">Zaloguj się teraz</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="ai-chat-window" class="fixed bottom-24 right-6 w-[90%] md:w-96 h-[500px] bg-black/80 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl z-50 flex flex-col transform transition-all duration-300 origin-bottom-right scale-0 opacity-0 invisible">
+        <div class="p-4 border-b border-white/10 bg-gradient-to-r from-brand/20 to-transparent rounded-t-2xl flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                <h3 class="font-bold text-white tracking-wide">Vape AI Assistant</h3>
+            </div>
+            <button onclick="toggleAIChat()" class="text-gray-400 hover:text-white transition">✕</button>
+        </div>
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 custom-scroll">
+            <div class="flex flex-col gap-1 items-start fade-in-up">
+                <div class="bg-white/10 text-gray-200 px-4 py-2 rounded-2xl rounded-tl-none text-sm max-w-[85%] border border-white/5">
+                    Cześć! 👋 Jestem Twoim wirtualnym doradcą. Pomogę Ci wybrać liquid lub poda. O co chcesz zapytać?
+                </div>
+                <span class="text-[10px] text-gray-600 ml-1">AI Bot</span>
+            </div>
+        </div>
+        <div id="typing-indicator" class="hidden px-4 pb-2">
+            <div class="flex gap-1 bg-white/5 w-fit px-3 py-2 rounded-full">
+                <div class="w-1.5 h-1.5 bg-brand rounded-full animate-bounce"></div>
+                <div class="w-1.5 h-1.5 bg-brand rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                <div class="w-1.5 h-1.5 bg-brand rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+            </div>
+        </div>
+        <div class="p-4 border-t border-white/10 bg-black/40 rounded-b-2xl">
+            <form onsubmit="handleChatSubmit(event)" class="flex gap-2">
+                <input type="text" id="chat-input" class="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:border-brand outline-none transition placeholder-gray-500" placeholder="Wpisz pytanie..." autocomplete="off">
+                <button type="submit" class="bg-brand hover:bg-brandDark text-white p-2 rounded-xl transition shadow-neon group">
+                    <svg class="w-5 h-5 transform group-hover:translate-x-1 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="fixed bottom-6 right-6 flex flex-col gap-4 z-40">
+        <button onclick="window.scrollTo({top: 0, behavior: 'smooth'})" id="scroll-top-btn" class="bg-black/80 hover:bg-brand text-white w-12 h-12 rounded-full border border-white/10 shadow-lg flex items-center justify-center transition opacity-0 invisible">↑</button>
+        <button onclick="toggleAIChat()" class="bg-gradient-to-r from-brand to-cyan-500 text-white w-14 h-14 rounded-full shadow-neon flex items-center justify-center hover:scale-110 transition animate-bounce-slow relative group">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+            <span class="absolute -top-1 -right-1 flex h-3 w-3"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-green-400"></span></span>
+        </button>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
